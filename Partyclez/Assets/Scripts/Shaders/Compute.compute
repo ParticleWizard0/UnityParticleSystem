@@ -1,0 +1,195 @@
+//Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel CSMain
+
+//CAME WITH SCRIPT MAYBE SOME INSPIRATION??
+// Create a RenderTexture with enableRandomWrite flag and set it
+// with cs.SetTexture
+//RWTexture2D<float4> Result;
+
+//[numthreads(8,8,1)]
+//void CSMain (uint3 id : SV_DispatchThreadID)
+//{
+//    // TODO: insert actual code here!
+
+//    Result[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 0.0);
+//}
+
+
+//https://docs.unity3d.com/6000.3/Documentation/ScriptReference/ComputeBuffer.html good resources
+
+//Must match ParticleSystemGPU struct exactly, uses float for HLSL data types
+struct Particle
+{
+    
+    float3 position;
+    float3 velocity;
+    float lifetime;
+    float age;
+    float size;
+    float4 colour; //float4 for vec4
+    
+};
+
+//Particles buffer, GPU memory pointer. StructuredBuffer = GPU array of structs. Compute shader can't read normal C# array directly. ComputeBuffer exists to hold structured GPU data.
+//Buffer is shared by compute shader for particle updates and render for drawing, sharing = staying in sync.
+RWStructuredBuffer<Particle> particles; //Read / write as particles need to change
+
+//Shader parameters, match values sent from Update()
+float deltaTime;
+uint _ParticleCount; //Uint as its never negative good practice
+float3 _EmitterPosition;
+
+//SO
+//Colour
+float4 _StartColour;
+float4 _EndColour;
+//Lifetime
+float _MinLifetime;
+float _MaxLifetime;
+//Emissions
+int _EmissionShape;
+float3 _BoxSize;
+float _SphereRadius;
+float _ConeAngle;
+float _ConeSpeed;
+float _RandomSpeed;
+
+//Basic rand as HLSL doesnt have one I think
+float rand(uint seed)
+{
+    
+    seed = (seed << 13) ^ seed;
+    return frac(1.0 - (seed * (seed * seed * 15731 + 789221) + 1376312589) % 1073741824 / 1073741824.0);
+    
+}
+
+//Random direction helper
+float3 RandomDirection(uint seedBase)
+{
+    
+    float x = rand(seedBase + 1) * 2.0 - 1.0;
+    float y = rand(seedBase + 2) * 2.0 - 1.0;
+    float z = rand(seedBase + 3) * 2.0 - 1.0;
+    return normalize(float3(x, y, z));
+
+}
+
+//Box spawn helper
+float3 RandomPointInBox(uint seedBase, float3 boxSize)
+{
+    
+    return float3(
+        (rand(seedBase + 1) - 0.5) * boxSize.x,
+        (rand(seedBase + 2) - 0.5) * boxSize.y,
+        (rand(seedBase + 3) - 0.5) * boxSize.z
+    );
+    
+}
+
+//Sphere spawn helper
+float3 RandomPointInSphere(uint seedBase, float radius)
+{
+    
+    float3 dir = RandomDirection(seedBase);
+    float dist = rand(seedBase + 4) * radius;
+    return dir * dist;
+
+}
+
+//Cone direction helper - upwards cone aligned to +Y
+float3 RandomDirectionInCone(uint seedBase, float coneAngleDegrees)
+{
+    
+    float angleRad = radians(coneAngleDegrees);
+    
+    float u = rand(seedBase + 1);
+    float v = rand(seedBase + 2);
+    
+    float theta = u * 6.283; //2 * pi
+    float r = tan(angleRad) * sqrt(v);
+    
+    float x = r * cos(theta);
+    float z = r * sin(theta);
+    
+    return normalize(float3(x, 1.0, z));
+    
+}
+
+//Parallel execution. Each group has 256 threads, each thread simulates 1 particle
+[numthreads(256, 1, 1)]
+//Each thread gets a global ID. id is used as the particle index e.g. thread 1 updates particle 1
+//Thread index is passed through:
+void CSMain(uint id : SV_DispatchThreadID)
+{
+    
+    //Guard, as thread groups dispatch in 256, last group can overshoot particle count 
+    //i.e. some threads would try to read particles[id] beyond valid range
+    if (id >= _ParticleCount)
+        return;
+    
+    //Simulation loop
+    //So each thread runs:
+    Particle p = particles[id];
+
+    //Apply gravity
+    p.velocity += float3(0, -9.81, 0) * deltaTime;
+    
+    //Update position
+    p.position += p.velocity * deltaTime;
+
+    //Update lifetime (track holw long particle has existed since last respwan)
+    p.age += deltaTime;
+    
+    //Recycle dead particles, keeps a constant size particle pool w/o destroying/ recreating particles, good for no list resizing, similar to object pooling
+    if (p.age > p.lifetime)
+    {
+        
+        float3 spawnOffset = float3(0, 0, 0);
+        float3 spawnVelocity = float3(0, 0, 0);
+
+        if (_EmissionShape == 0) //Point
+        {
+            spawnOffset = float3(0, 0, 0);
+            spawnVelocity = RandomDirection(id * 31 + 21) * _RandomSpeed;
+        }
+        else if (_EmissionShape == 1) //Box
+        {
+            spawnOffset = RandomPointInBox(id * 31 + 24, _BoxSize);
+            spawnVelocity = RandomDirection(id * 31 + 54) * _RandomSpeed;
+        }
+        else if (_EmissionShape == 2) //Sphere
+        {
+            spawnOffset = RandomPointInSphere(id * 31 + 72, _SphereRadius);
+            spawnVelocity = RandomDirection(id * 31 + 38) * _RandomSpeed;
+        }
+        else if (_EmissionShape == 3) //Cone
+        {
+            spawnOffset = float3(0, 0, 0);
+            spawnVelocity = RandomDirectionInCone(id * 31 + 80, _ConeAngle) * _ConeSpeed;
+        }
+
+        p.position = _EmitterPosition + spawnOffset;
+        p.velocity = spawnVelocity;
+        
+        //Prime numbers for extra fancy randomness (not really, apparently just convention)
+        p.lifetime = lerp(_MinLifetime, _MaxLifetime, rand(id * 31 + 17));
+        p.age = 0;
+        p.size = lerp(0.05, 0.15, rand(id * 101 + 17));
+        
+    }
+    
+    //Data driven colour from SO, can create multiple effects instantly
+    float t = saturate(p.age / p.lifetime);
+    p.colour = lerp(_StartColour, _EndColour, t);
+    
+    
+    //Age is mapped to 0-1, then fades alpha out.
+    // OLD float normalisedAge = saturate(p.age / p.lifetime);
+    //p.colour.a = 1.0 - normalisedAge;
+    
+
+    //Simulation loop close
+    //Writes Back to buffer (saves to GPU memory).
+    particles[id] = p;
+    
+}

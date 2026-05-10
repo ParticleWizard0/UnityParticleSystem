@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: c2dee810af2b89244a9d6f85646ed819
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - computeShader: {instanceID: 0}
+  - renderMaterial: {instanceID: 0}
+  - particleSpawn: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
