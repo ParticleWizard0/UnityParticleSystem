@@ -14,7 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EmissionModule
   shape: 2
   boxSize: {x: 1, y: 1, z: 1}
-  sphereRadius: 7
-  coneAngle: 25
-  coneSpeed: 10
-  randomSpeed: 2
+  sphereRadius: 1

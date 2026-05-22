@@ -15,7 +15,7 @@ public class EmissionModule : ScriptableObject
 {
 
     [Header("Shape")]
-    [Tooltip("Simplest emitter, everyone spawns at one point")]
+    [Tooltip("Simplest emitter, everything spawns at one point")]
     public EmissionShape shape = EmissionShape.Point;
 
     [Header("Box")]
@@ -24,14 +24,6 @@ public class EmissionModule : ScriptableObject
 
     [Header("Sphere")]
     [Tooltip("Good for explosions, spherical auras, bursts")]
-    public float sphereRadius = 1f;
-
-    [Header("Cone")]
-    [Tooltip("Good for fountains, jets, smoke plumes, sparks")]
-    [Range(0f, 89f)] public float coneAngle = 25f;
-    public float coneSpeed = 10f;
-
-    [Header("General Velocity")]
-    public float randomSpeed = 2f;
+    public float sphereRadius = 1f;    
 
 }

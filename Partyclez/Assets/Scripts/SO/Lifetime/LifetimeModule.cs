@@ -11,8 +11,14 @@ public class LifetimeModule : ScriptableObject
     public float minLifetime = 1f;
     public float maxLifetime = 5f;
 
+    [Header("Recycle")]
+    [Tooltip("Controls repeated recycling")]
+    public bool respawn = true;
+
     [Header("Initial Age")]
     [Tooltip("Will particles start already staggered in time? Good to avoid visual sync")]
     public bool randomiseInitialAge = true;
+    [Tooltip("Can be used like an explosion, controls initial particle age")]
+    public bool burstOnStart = false;
 
 }

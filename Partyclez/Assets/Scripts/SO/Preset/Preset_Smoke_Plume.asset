@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17aab3f895d92d8408893d2d45732cff, type: 3}
+  m_Name: Preset_Smoke_Plume
+  m_EditorClassIdentifier: Assembly-CSharp::ParticleSystemPreset
+  particleCount: 500
+  computeShader: {fileID: 7200000, guid: 691a452a4b7738840bb1820ee48dd080, type: 3}
+  renderMaterial: {fileID: 2100000, guid: d95394f36bef9f14bb5abccdb8fbbbe1, type: 2}
+  appearanceModule: {fileID: 11400000, guid: b0ca991040c36494d86b925042810799, type: 2}
+  lifetimeModule: {fileID: 11400000, guid: 920336fcc68fdb44687fbf437423e990, type: 2}
+  emissionModule: {fileID: 11400000, guid: 243c344a21d44ce4da4dc84e8400f4b0, type: 2}
+  directionModule: {fileID: 11400000, guid: 32225115ed054e549b661479e195b59d, type: 2}
+  forcesModule: {fileID: 11400000, guid: 1a221e3e0c0448c498b5686b7b055f78, type: 2}
+  prewarmSteps: 50

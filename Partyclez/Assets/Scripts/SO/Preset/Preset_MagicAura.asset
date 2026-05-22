@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17aab3f895d92d8408893d2d45732cff, type: 3}
+  m_Name: Preset_MagicAura
+  m_EditorClassIdentifier: Assembly-CSharp::ParticleSystemPreset
+  particleCount: 1500
+  computeShader: {fileID: 7200000, guid: 691a452a4b7738840bb1820ee48dd080, type: 3}
+  renderMaterial: {fileID: 2100000, guid: d95394f36bef9f14bb5abccdb8fbbbe1, type: 2}
+  appearanceModule: {fileID: 11400000, guid: 55c241b3fa9973547926e375440b7e15, type: 2}
+  lifetimeModule: {fileID: 11400000, guid: fa67cffcacd99d24198834dd1f9bf309, type: 2}
+  emissionModule: {fileID: 11400000, guid: ba62d259c31e3e843a397ff28aff22e3, type: 2}
+  directionModule: {fileID: 11400000, guid: 1da0242b7ba25c3479f36476295d4773, type: 2}
+  forcesModule: {fileID: 11400000, guid: 8e081067b13503a459af6c90dd28d401, type: 2}
+  prewarmSteps: 30

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17aab3f895d92d8408893d2d45732cff, type: 3}
+  m_Name: Preset_Sparks_Burst
+  m_EditorClassIdentifier: Assembly-CSharp::ParticleSystemPreset
+  particleCount: 500
+  computeShader: {fileID: 7200000, guid: 691a452a4b7738840bb1820ee48dd080, type: 3}
+  renderMaterial: {fileID: 2100000, guid: d95394f36bef9f14bb5abccdb8fbbbe1, type: 2}
+  appearanceModule: {fileID: 11400000, guid: 43e03a0eb8e6bed47bb1f6f9780d2eff, type: 2}
+  lifetimeModule: {fileID: 11400000, guid: bba9194c7e140924ca4b74a0e7b3662e, type: 2}
+  emissionModule: {fileID: 11400000, guid: b26e2cb427d98f34eb027494e46f2c46, type: 2}
+  directionModule: {fileID: 11400000, guid: 0f743994c391b234f9e14fbfae1fdabd, type: 2}
+  forcesModule: {fileID: 11400000, guid: 1ad391002780ed74789cbf1547d7d158, type: 2}
+  prewarmSteps: 0

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17aab3f895d92d8408893d2d45732cff, type: 3}
+  m_Name: Preset_Explosion_Burst
+  m_EditorClassIdentifier: Assembly-CSharp::ParticleSystemPreset
+  particleCount: 1500
+  computeShader: {fileID: 7200000, guid: 691a452a4b7738840bb1820ee48dd080, type: 3}
+  renderMaterial: {fileID: 2100000, guid: d95394f36bef9f14bb5abccdb8fbbbe1, type: 2}
+  appearanceModule: {fileID: 11400000, guid: af9d0680e13f54b4fbbc2833d8eb40eb, type: 2}
+  lifetimeModule: {fileID: 11400000, guid: d1fddecf8103a444991cb5f1e56af348, type: 2}
+  emissionModule: {fileID: 11400000, guid: bc35687f58dcdf842bdad559cd292d1c, type: 2}
+  directionModule: {fileID: 11400000, guid: da9c0ade97a9a5244803df4628b93031, type: 2}
+  forcesModule: {fileID: 11400000, guid: 7ff3ca2ae259dde429ab5a7076adffbe, type: 2}
+  prewarmSteps: 0

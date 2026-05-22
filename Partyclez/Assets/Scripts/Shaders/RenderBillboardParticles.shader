@@ -6,16 +6,20 @@ Shader"Custom/RenderBillboardParticles"
     {
         //Texture slot for particle image
         _MainTex ("Particle Texture", 2D) = "white" {}
+        [HideInInspector] _SrcBlend ("Source Blend", float) = 5
+        [HideInInspector] _DstBlend ("Destination Blend", float) = 10
     }
 
     SubShader
     {
-        Tags { "Queue" = "Transparent" "RenderType" = "Transparent" } //Render in Unity's transparent queue
+        Tags { "Queue" = "Transparent" "RenderType" = "Transparent" } //Render in Unity's transparent queue https://docs.unity3d.com/462/Documentation/Manual/SL-SubshaderTags.html
 
         Pass
         {
-            ZWrite Off //Particles dont write depth (avoid self occlusion)
-            Blend SrcAlpha OneMinusSrcAlpha //Alpha blending
+            ZWrite Off //Particles dont write depth (avoid self occlusion, particles behind other could disappear incorrectly)
+            //No need for separate shaders for each, change them at runtime in C#
+            //https://docs.unity3d.com/Manual/SL-Blend.html
+            Blend [_SrcBlend] [_DstBlend] 
             Cull Off //Capitalise both!!!! FOOL! for both sides of the quad to render
             
             CGPROGRAM
@@ -26,6 +30,11 @@ Shader"Custom/RenderBillboardParticles"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
+            float2 _TextureScrollSpeed;
+            //Stretching
+            float _StretchByVelocity;
+            float _StretchAmount;
+            float _MaxStretch;
             
             //Must match ParticleSystemGPU struct exactly, must read same bytes
             struct Particle
@@ -37,6 +46,7 @@ Shader"Custom/RenderBillboardParticles"
                 float age;
                 float size;
                 float4 colour;
+                float hasSpawned; //Not used but must match
     
             };
             
@@ -91,9 +101,11 @@ Shader"Custom/RenderBillboardParticles"
 
             }
             
+            //Helpful and explains SV_VertexID:
+            //https://docs.unity3d.com/6000.3/Documentation/Manual/SL-HLSLSemantics.html
             VertexToFragment vert(uint vertexID : SV_VertexID)
             {
-                
+                    
                 //Create output variable of VertexToFragment
                 VertexToFragment output;
                 
@@ -105,22 +117,55 @@ Shader"Custom/RenderBillboardParticles"
                 //Fetch particle
                 Particle p = particles[particleIndex];
     
-                //Get corner shape and UV
-                //Offsets are in local quad space then scaled by size to give correct billboard dimensions
-                float2 quad = GetCornerOffSet(cornerIndex) * p.size;
-                float2 uv = GetCornerUV(cornerIndex);
-    
                 //SILLYNESS WAS HERE FAT FINGERED WRONG NUMBER FOR FLOAT DOUBLE CHECK YOU FOOL
                 //Unity built in shader variables used here for world space camera psoition / view matrices for camera facing quads
-                //useful resource list https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html
-                //Build billboard axes from the camera
+                //Useful resource list https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html
+                //Build billboard axes from the camera, direction vector from particle to camera
                 float3 toCamera = normalize(_WorldSpaceCameraPos - p.position); //Uniy exposes _WorldSpaceCameraPos, helps billboards always face camera.
-                float3 worldUp = float3(0, 1, 0);
-                float3 right = normalize(cross(worldUp, toCamera)); //Horizontal axis
-                float3 up = normalize(cross(toCamera, right)); //Vertical axis
     
-                //Essentially, take the particle centre and build a square around it oriented towards the camera
+                float3 worldUp;
+                float3 right; //Horizontal axis
+                float3 up; //Vertical axis
+                
+                if (_StretchByVelocity > 0.5 && length(p.velocity) > 0.001)
+                {
+        
+                    //Stretch along particle velocity
+                    up = normalize(p.velocity);
+        
+                    //Build a camera facing width axis
+                    right = normalize(cross(toCamera, up));
+                    //Rebuild so particle stays facing camera
+                    up = normalize(cross(toCamera, right));
+
+                }
+                else
+                {
+                    
+                    //Standard billboard
+                    worldUp = float3(0, 1, 0);
+                    right = normalize(cross(worldUp, toCamera));
+                    up = normalize(cross(toCamera, right));
+
+                }
             
+                float stretch = saturate(length(p.velocity) * _StretchAmount);
+                stretch = min(stretch, _MaxStretch);
+    
+                float width = p.size;
+                float height = lerp(p.size, p.size + stretch, _StretchByVelocity);
+    
+                float2 quad = GetCornerOffSet(cornerIndex);
+                quad.x *= width;
+                quad.y *= height;
+        
+                //Get corner shape and UV
+                //Offsets are in local quad space then scaled by size to give correct billboard dimensions
+                //float2 quad = GetCornerOffSet(cornerIndex) * p.size;
+                float2 uv = GetCornerUV(cornerIndex);
+        
+                //Essentially, take the particle centre and build a square around it oriented towards the camera
+     
                 //Convert centre into corner world position
                 float3 worldPos = p.position + right * quad.x + up * quad.y;
     
@@ -136,11 +181,19 @@ Shader"Custom/RenderBillboardParticles"
         
             }
 
+            //Textures https://docs.unity3d.com/Manual/SL-SamplerStates.html
             float4 frag(VertexToFragment input) : SV_Target
             {
     
-                //Sample the texture and multiply by particle colour
-                float4 tex = tex2D(_MainTex, input.uv);
+                //OLD Sample the texture and multiply by particle colour
+                //float4 tex = tex2D(_MainTex, input.uv);
+                //return tex * input.colour;
+    
+                // --- SCROLLING TEXTURE ---
+                float2 scrolledUV = input.uv + _TextureScrollSpeed * _Time.y;
+                //Texture sampling
+                float4 tex = tex2D(_MainTex, scrolledUV);
+                //Multiply returned texture colour by particle colour
                 return tex * input.colour;
 
             }

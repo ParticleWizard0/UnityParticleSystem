@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17aab3f895d92d8408893d2d45732cff, type: 3}
+  m_Name: Preset_Fountain
+  m_EditorClassIdentifier: Assembly-CSharp::ParticleSystemPreset
+  particleCount: 1500
+  computeShader: {fileID: 7200000, guid: 691a452a4b7738840bb1820ee48dd080, type: 3}
+  renderMaterial: {fileID: 2100000, guid: d95394f36bef9f14bb5abccdb8fbbbe1, type: 2}
+  appearanceModule: {fileID: 11400000, guid: 026ede98824f2c344956ed11299dd785, type: 2}
+  lifetimeModule: {fileID: 11400000, guid: 6fc79377ae06c5542b9d6aa44b135771, type: 2}
+  emissionModule: {fileID: 11400000, guid: c33cfddb7d991f9419b8f30793b0534c, type: 2}
+  directionModule: {fileID: 11400000, guid: dd956014c71d6c348b3f083c936bab83, type: 2}
+  forcesModule: {fileID: 11400000, guid: bbf1b25c76f1b564b9b35a9d9031b027, type: 2}
+  prewarmSteps: 30

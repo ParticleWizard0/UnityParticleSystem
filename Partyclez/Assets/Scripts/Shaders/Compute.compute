@@ -1,21 +1,9 @@
 //Each #kernel tells which function to compile; you can have many kernels
 #pragma kernel CSMain
 
-//CAME WITH SCRIPT MAYBE SOME INSPIRATION??
-// Create a RenderTexture with enableRandomWrite flag and set it
-// with cs.SetTexture
-//RWTexture2D<float4> Result;
-
-//[numthreads(8,8,1)]
-//void CSMain (uint3 id : SV_DispatchThreadID)
-//{
-//    // TODO: insert actual code here!
-
-//    Result[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 0.0);
-//}
-
-
-//https://docs.unity3d.com/6000.3/Documentation/ScriptReference/ComputeBuffer.html good resources
+//Good resources
+//https://docs.unity3d.com/6000.3/Documentation/ScriptReference/ComputeBuffer.html 
+//https://docs.unity3d.com/Manual/class-ComputeShader.html
 
 //Must match ParticleSystemGPU struct exactly, uses float for HLSL data types
 struct Particle
@@ -27,6 +15,7 @@ struct Particle
     float age;
     float size;
     float4 colour; //float4 for vec4
+    float hasSpawned; //float for bool
     
 };
 
@@ -34,16 +23,28 @@ struct Particle
 //Buffer is shared by compute shader for particle updates and render for drawing, sharing = staying in sync.
 RWStructuredBuffer<Particle> particles; //Read / write as particles need to change
 
-//Shader parameters, match values sent from Update()
+//Shader parameters, match values sent from ParticleSystemGPU
 float deltaTime;
 uint _ParticleCount; //Uint as its never negative good practice
-float3 _EmitterPosition;
-
-//SO
+//Emitter pos
+float3 _EmitterPosition; //Where dead particles respawn
+float3 _EmitterRight; //Local vectors
+float3 _EmitterUp;
+float3 _EmitterForward;
+//Direction
+int _DirectionMode;
+float _DirectionSpeed;
+float _DirectionSpeedRandomness;
+float3 _BaseDirection;
+float _DirectionConeAngle;
 //Colour
 float4 _StartColour;
 float4 _EndColour;
+//Size
+float _MinSize;
+float _MaxSize;
 //Lifetime
+int _Respawn;
 float _MinLifetime;
 float _MaxLifetime;
 //Emissions
@@ -51,8 +52,11 @@ int _EmissionShape;
 float3 _BoxSize;
 float _SphereRadius;
 float _ConeAngle;
-float _ConeSpeed;
-float _RandomSpeed;
+//Forces
+int _ForceMask;
+float _GravityStrength;
+float3 _Wind;
+float _Drag;
 
 //Basic rand as HLSL doesnt have one I think
 float rand(uint seed)
@@ -61,6 +65,12 @@ float rand(uint seed)
     seed = (seed << 13) ^ seed;
     return frac(1.0 - (seed * (seed * seed * 15731 + 789221) + 1376312589) % 1073741824 / 1073741824.0);
     
+}
+
+//Local orientation
+float3 LocalToWorldOffset(float3 localOffset)
+{
+    return _EmitterRight * localOffset.x + _EmitterUp * localOffset.y + _EmitterForward * localOffset.z;
 }
 
 //Random direction helper
@@ -78,11 +88,9 @@ float3 RandomDirection(uint seedBase)
 float3 RandomPointInBox(uint seedBase, float3 boxSize)
 {
     
-    return float3(
-        (rand(seedBase + 1) - 0.5) * boxSize.x,
-        (rand(seedBase + 2) - 0.5) * boxSize.y,
-        (rand(seedBase + 3) - 0.5) * boxSize.z
-    );
+    return float3((rand(seedBase + 1) - 0.5) * boxSize.x, 
+    (rand(seedBase + 2) - 0.5) * boxSize.y, 
+    (rand(seedBase + 3) - 0.5) * boxSize.z);
     
 }
 
@@ -115,6 +123,64 @@ float3 RandomDirectionInCone(uint seedBase, float coneAngleDegrees)
     
 }
 
+//Spawn offset helper
+float3 GetSpawnOffset(uint id)
+{
+    //Point
+    if (_EmissionShape == 0)
+        return float3(0, 0, 0);
+    //Box
+    if (_EmissionShape == 1)
+        return RandomPointInBox(id * 31 + 24, _BoxSize);
+    //Sphere
+    if (_EmissionShape == 2)
+        return RandomPointInSphere(id * 31 + 72, _SphereRadius);
+    //Cone / point for now
+    if (_EmissionShape == 3)
+        return float3(0, 0, 0);
+    
+    return float3(0, 0, 0);
+    
+}
+
+//Spawn velocity helper
+float3 GetSpawnVelocity(uint id, float3 spawnOffset)
+{
+    
+    float speedRandom = lerp(1.0 - _DirectionSpeedRandomness, 1.0 + _DirectionSpeedRandomness, rand(id * 43 + 9));
+    
+    float speed = _DirectionSpeed * speedRandom;
+    
+    //Random
+    if (_DirectionMode == 0)
+        return RandomDirection(id * 31 + 54) * speed;
+    //Up
+    if (_DirectionMode == 1)
+        return normalize(_BaseDirection) * speed;
+    //Outward
+    if (_DirectionMode == 2)
+    {
+        
+        float len = length(spawnOffset);
+        
+        if (len < 0.0001)
+            return normalize(_BaseDirection) * speed;
+        
+        return normalize(spawnOffset) * speed;
+        
+    }
+    //Cone
+    if (_DirectionMode == 3)
+    {
+        
+        return RandomDirectionInCone(id * 31 + 80, _DirectionConeAngle) * speed;
+        
+    }
+    
+    return normalize(_BaseDirection) * speed;
+    
+}
+
 //Parallel execution. Each group has 256 threads, each thread simulates 1 particle
 [numthreads(256, 1, 1)]
 //Each thread gets a global ID. id is used as the particle index e.g. thread 1 updates particle 1
@@ -129,14 +195,9 @@ void CSMain(uint id : SV_DispatchThreadID)
     
     //Simulation loop
     //So each thread runs:
+    //Read particle
     Particle p = particles[id];
-
-    //Apply gravity
-    p.velocity += float3(0, -9.81, 0) * deltaTime;
     
-    //Update position
-    p.position += p.velocity * deltaTime;
-
     //Update lifetime (track holw long particle has existed since last respwan)
     p.age += deltaTime;
     
@@ -144,49 +205,68 @@ void CSMain(uint id : SV_DispatchThreadID)
     if (p.age > p.lifetime)
     {
         
-        float3 spawnOffset = float3(0, 0, 0);
-        float3 spawnVelocity = float3(0, 0, 0);
-
-        if (_EmissionShape == 0) //Point
-        {
-            spawnOffset = float3(0, 0, 0);
-            spawnVelocity = RandomDirection(id * 31 + 21) * _RandomSpeed;
-        }
-        else if (_EmissionShape == 1) //Box
-        {
-            spawnOffset = RandomPointInBox(id * 31 + 24, _BoxSize);
-            spawnVelocity = RandomDirection(id * 31 + 54) * _RandomSpeed;
-        }
-        else if (_EmissionShape == 2) //Sphere
-        {
-            spawnOffset = RandomPointInSphere(id * 31 + 72, _SphereRadius);
-            spawnVelocity = RandomDirection(id * 31 + 38) * _RandomSpeed;
-        }
-        else if (_EmissionShape == 3) //Cone
-        {
-            spawnOffset = float3(0, 0, 0);
-            spawnVelocity = RandomDirectionInCone(id * 31 + 80, _ConeAngle) * _ConeSpeed;
-        }
-
-        p.position = _EmitterPosition + spawnOffset;
-        p.velocity = spawnVelocity;
+        bool shouldSpawn = false;
         
-        //Prime numbers for extra fancy randomness (not really, apparently just convention)
-        p.lifetime = lerp(_MinLifetime, _MaxLifetime, rand(id * 31 + 17));
-        p.age = 0;
-        p.size = lerp(0.05, 0.15, rand(id * 101 + 17));
+        //Looping mode: always respawn
+        if (_Respawn == 1)
+        {
+            shouldSpawn = true;
+        }
+        //One shot mode: only one GPU spawn
+        else if (p.hasSpawned < 0.5)
+        {
+            shouldSpawn = true;
+        }
         
+        if (shouldSpawn)
+        {
+            
+            float3 localSpawnOffset = GetSpawnOffset(id);
+            float3 worldSpawnOffset = LocalToWorldOffset(localSpawnOffset);
+            float3 spawnVelocity = GetSpawnVelocity(id, worldSpawnOffset);
+
+            p.position = _EmitterPosition + worldSpawnOffset;
+            
+            p.velocity = spawnVelocity;
+        
+            //Prime numbers for extra fancy randomness (not really, apparently just convention)
+            p.lifetime = lerp(_MinLifetime, _MaxLifetime, rand(id * 31 + 17));
+            p.age = 0;
+
+            p.size = lerp(_MinSize, _MaxSize, rand(id * 101 + 17));
+            
+            //Set to true
+            p.hasSpawned = 1.0f;
+            
+        }
+        else
+        {
+            //Already used its one spawn, gold it at end of life and invis
+            p.age = p.lifetime;
+            p.velocity = float3(0, 0, 0);
+            
+        }                        
     }
     
+    //Ref https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/enum
+    // --- Apply forces every frame ---
+    //Gravity
+    if ((_ForceMask & 1) != 0)
+        p.velocity += float3(0, -_GravityStrength, 0) * deltaTime;
+    //Wind
+    if ((_ForceMask & 2) != 0)
+        p.velocity += _Wind * deltaTime;
+    //Drag - clamp between 0 - 1
+    if ((_ForceMask & 4) != 0)
+        p.velocity *= saturate(1.0 - _Drag * deltaTime);
+
+    //Update position
+    p.position += p.velocity * deltaTime;           
+    
     //Data driven colour from SO, can create multiple effects instantly
+    //Appearance over lifetime
     float t = saturate(p.age / p.lifetime);
     p.colour = lerp(_StartColour, _EndColour, t);
-    
-    
-    //Age is mapped to 0-1, then fades alpha out.
-    // OLD float normalisedAge = saturate(p.age / p.lifetime);
-    //p.colour.a = 1.0 - normalisedAge;
-    
 
     //Simulation loop close
     //Writes Back to buffer (saves to GPU memory).
